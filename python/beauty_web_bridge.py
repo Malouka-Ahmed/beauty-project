@@ -72,6 +72,10 @@ def resolve_output(relative_path):
 
 
 parser = argparse.ArgumentParser()
+# Positional args let Laravel launch it exactly like face_landmarks.py:
+#   python beauty_web_bridge.py <result_json_path> <frame_image_path>
+parser.add_argument("result_pos", nargs="?", default=None, help=argparse.SUPPRESS)
+parser.add_argument("frame_pos", nargs="?", default=None, help=argparse.SUPPRESS)
 parser.add_argument("--show", action="store_true", help="also show a preview window")
 parser.add_argument("--camera", type=int, default=0)
 parser.add_argument("--tryon-dir", default=None,
@@ -81,7 +85,9 @@ parser.add_argument("--frame", default=resolve_output(os.path.join("public", "up
 parser.add_argument("--command", default=resolve_output(os.path.join("storage", "app", "tryon_command.json")))
 args = parser.parse_args()
 
-RESULT_PATH, FRAME_PATH, COMMAND_PATH = args.result, args.frame, args.command
+RESULT_PATH = args.result_pos or args.result
+FRAME_PATH = args.frame_pos or args.frame
+COMMAND_PATH = args.command
 
 for target in (RESULT_PATH, FRAME_PATH, COMMAND_PATH):
     directory = os.path.dirname(target)
