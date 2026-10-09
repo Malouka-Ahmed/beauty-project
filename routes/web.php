@@ -51,6 +51,10 @@ Route::post('/beauty-bar/live/start', [BeautyBarController::class, 'startLive'])
 Route::get('/beauty-bar/live/status', [BeautyBarController::class, 'liveStatus'])->name('beauty-bar.live.status');
 Route::post('/beauty-bar/live/stop', [BeautyBarController::class, 'stopLive'])->name('beauty-bar.live.stop');
 Route::get('/beauty-bar/live/results', [BeautyBarController::class, 'liveResults'])->name('beauty-bar.live.results');
+Route::post('/beauty-bar/tryon/start',   [BeautyBarController::class, 'startTryOn'])->name('beauty-bar.tryon.start');
+Route::get('/beauty-bar/tryon/status',   [BeautyBarController::class, 'tryOnStatus'])->name('beauty-bar.tryon.status');
+Route::post('/beauty-bar/tryon/command', [BeautyBarController::class, 'tryOnCommand'])->name('beauty-bar.tryon.command');
+Route::post('/beauty-bar/tryon/stop',    [BeautyBarController::class, 'stopTryOn'])->name('beauty-bar.tryon.stop');
 
 // Authentication (Guest Only)
 Route::middleware('guest')->group(function () {
