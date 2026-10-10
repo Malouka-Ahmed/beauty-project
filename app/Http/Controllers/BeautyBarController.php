@@ -588,5 +588,171 @@ class BeautyBarController extends Controller
 
         @file_put_contents($path, json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
     }
+        // ==================================================================
+    //  VIRTUAL TRY-ON (python/beauty_web_bridge.py)
+    // ==================================================================
+
+    private function tryOnResultPath(): string  { return storage_path('app/tryon_live.json'); }
+    private function tryOnCommandPath(): string { return storage_path('app/tryon_command.json'); }
+    private function tryOnFramePath(): string   { return public_path('uploads/analysis/tryon_frame.jpg'); }
+
+    private function tryOnScriptPath(): ?string
+    {
+        foreach (['python/beauty_web_bridge.py', 'beauty_web_bridge.py'] as $relative) {
+            $path = base_path($relative);
+            if (file_exists($path)) {
+                return $path;
+            }
+        }
+        return null;
+    }
+
+    private function readJsonFile(string $path): ?array
+    {
+        if (!file_exists($path)) {
+            return null;
+        }
+        $decoded = json_decode((string) @file_get_contents($path), true);
+        return is_array($decoded) ? $decoded : null;
+    }
+
+    /** Write via a temp file + rename so Python never reads a half-written file. */
+    private function writeJsonFile(string $path, array $data): void
+    {
+        $this->ensureDirectory(dirname($path));
+        $tmp = $path . '.tmp';
+        file_put_contents($tmp, json_encode($data, JSON_UNESCAPED_SLASHES));
+        @rename($tmp, $path);
+    }
+
+    /** POST /beauty-bar/tryon/start */
+        /**
+     * Start a background process WITHOUT waiting for it.
+     * (exec() waits until the child closes its output pipe, which never happens while
+     *  Python keeps running, so the request hangs until PHP's 30 s limit and freezes
+     *  the whole `php artisan serve` server.)
+     */
+    private function launchInBackground(string $binary, string $script, string $resultPath, string $framePath): void
+    {
+        $logDirectory = storage_path('logs');
+        $this->ensureDirectory($logDirectory);
+        $sep = DIRECTORY_SEPARATOR;
+
+        if (PHP_OS_FAMILY === 'Windows') {
+            $command = 'start "" /B "' . $binary . '" "' . $script . '" "' . $resultPath . '" "' . $framePath . '"'
+                . ' > "' . $logDirectory . $sep . 'tryon_out.log" 2> "' . $logDirectory . $sep . 'tryon_error.log"';
+            pclose(popen($command, 'r'));
+            return;
+        }
+
+        $command = 'nohup ' . escapeshellarg($binary) . ' ' . escapeshellarg($script)
+            . ' ' . escapeshellarg($resultPath) . ' ' . escapeshellarg($framePath)
+            . ' > /dev/null 2>&1 &';
+        shell_exec($command);
+    }
+
+    /** POST /beauty-bar/tryon/start */
+    public function startTryOn()
+    {
+        $resultPath = $this->tryOnResultPath();
+        $framePath  = $this->tryOnFramePath();
+        $this->ensureDirectory(dirname($resultPath));
+        $this->ensureDirectory(dirname($framePath));
+
+        // Already starting or running? (Python refreshes updated_at several times a second.)
+        $state = $this->readJsonFile($resultPath);
+        if ($state && ($state['running'] ?? false) && (microtime(true) - (float) ($state['updated_at'] ?? 0)) < 20) {
+            return response()->json(['ok' => true, 'already_running' => true]);
+        }
+
+        // The camera can only be opened by one script: stop the live analyzer first.
+        $live = $this->readLiveState();
+        if ($live && $this->isProcessRunning((int) ($live['pid'] ?? 0))) {
+            $this->killProcess((int) $live['pid']);
+        }
+
+        $script = $this->tryOnScriptPath();
+        if (!$script) {
+            return response()->json(['ok' => false, 'error' => 'beauty_web_bridge.py could not be found.'], 500);
+        }
+
+        @unlink($resultPath);
+        @unlink($this->tryOnCommandPath());
+
+        // Seed a state BEFORE launching so Python's own writes are never overwritten.
+        $this->writeJsonFile($resultPath, [
+            'running' => true, 'pid' => 0, 'updated_at' => microtime(true),
+            'message' => 'Starting camera...',
+        ]);
+
+        $this->launchInBackground($this->pythonBinary(true), $script, $resultPath, $framePath);
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** GET /beauty-bar/tryon/status  (poll this ~4 times per second) */
+    public function tryOnStatus()
+    {
+        $state = $this->readJsonFile($this->tryOnResultPath());
+        if (!$state) {
+            return response()->json(['exists' => false, 'running' => false]);
+        }
+
+        // Startup (loading MediaPipe) can take a few seconds, so allow 15 s before "stale".
+        $running   = (bool) ($state['running'] ?? false);
+        $updatedAt = (float) ($state['updated_at'] ?? 0);
+        if ($running && $updatedAt > 0 && (microtime(true) - $updatedAt) > 15) {
+            $running = false;
+            $state['error'] = $state['error'] ?? 'The try-on stopped responding.';
+        }
+
+        $state['exists']    = true;
+        $state['running']   = $running;
+        $state['frame_url'] = file_exists($this->tryOnFramePath())
+            ? asset('uploads/analysis/tryon_frame.jpg') . '?v=' . (int) ($state['frame_id'] ?? 0)
+            : null;
+
+        return response()->json($state);
+    }
+
+    /** POST /beauty-bar/tryon/command  { action, code?, value? } */
+    public function tryOnCommand(Request $request)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:apply,scan,stop_scan,clear,intensity',
+            'code'   => 'nullable|regex:/^\d{8,14}$/',
+            'value'  => 'nullable|numeric|between:0.1,1',
+        ]);
+
+        if ($data['action'] === 'apply' && empty($data['code'])) {
+            return response()->json(['ok' => false, 'error' => 'A product code is required.'], 422);
+        }
+
+        $this->writeJsonFile(
+            $this->tryOnCommandPath(),
+            array_filter($data, fn ($v) => $v !== null)
+        );
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** POST /beauty-bar/tryon/stop */
+    public function stopTryOn()
+    {
+        $state = $this->readJsonFile($this->tryOnResultPath());
+        $pid   = (int) ($state['pid'] ?? 0);
+
+        // Ask nicely first so the camera is released cleanly...
+        $this->writeJsonFile($this->tryOnCommandPath(), ['action' => 'quit']);
+        for ($i = 0; $i < 10 && $pid > 0 && $this->isProcessRunning($pid); $i++) {
+            usleep(200000);
+        }
+        // ...then force it if it is still alive.
+        if ($pid > 0 && $this->isProcessRunning($pid)) {
+            $this->killProcess($pid);
+        }
+
+        return response()->json(['ok' => true]);
+    }
 }
 
