@@ -1,0 +1,20 @@
+{
+  "name": "AI Beauty - Smart Skin & Tone Lab",
+  "short_name": "AI Beauty",
+  "description": "AI-powered face, skin tone and undertone analysis with matched beauty products.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF9F6",
+  "theme_color": "#be123c",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "AI Beauty Bar", "short_name": "Beauty Bar", "url": "beauty-bar", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "All Products", "short_name": "Products", "url": "products", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

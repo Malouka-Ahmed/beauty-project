@@ -33,8 +33,15 @@
         }
     }
 
+    function showPreview(src) {
+        document.getElementById('imagePreview').src = src;
+        document.getElementById('dropzonePrompt').classList.add('hidden');
+        document.getElementById('imagePreviewContainer').classList.remove('hidden');
+    }
+
     function previewImage(event) {
-        const file = event.target.files[0];
+        const input = event.target;
+        const file = input.files[0];
 
         if (!file) {
             return;
@@ -42,11 +49,32 @@
 
         const reader = new FileReader();
         reader.onload = function (e) {
-            document.getElementById('imagePreview').src = e.target.result;
-            document.getElementById('dropzonePrompt').classList.add('hidden');
-            document.getElementById('imagePreviewContainer').classList.remove('hidden');
-            // Base64 fallback: keeps analysis working even if the web server drops large multipart uploads
-            document.getElementById('photoBase64Input').value = e.target.result;
+            const img = new Image();
+
+            img.onload = function () {
+                // Phone photos are often 4-12 MB. Shrink to max 1280px JPEG so the upload is fast
+                // and never hits PHP's upload size limit. Face analysis doesn't need more detail.
+                const MAX_SIDE = 1280;
+                const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.naturalWidth * scale);
+                canvas.height = Math.round(img.naturalHeight * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                const smallDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+                showPreview(smallDataUrl);
+                document.getElementById('photoBase64Input').value = smallDataUrl;
+                // Send only the small base64 copy, not the huge original file
+                input.value = '';
+            };
+
+            img.onerror = function () {
+                // Browser can't decode this format -> fall back to sending the original file as before
+                showPreview(e.target.result);
+                document.getElementById('photoBase64Input').value = e.target.result;
+            };
+
+            img.src = e.target.result;
         };
         reader.readAsDataURL(file);
     }
@@ -208,8 +236,19 @@
         submitButton.classList.add('opacity-75', 'cursor-not-allowed');
     });
 
+    // Phones: the "Live" mode opens the camera window on the computer running the server, so it
+    // can't use the phone camera. Hide it and go straight to Selfie / Upload mode on mobile devices.
+    const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+        || (navigator.maxTouchPoints > 1 && window.innerWidth < 900);
+
+    // On a deployed (production) server there is no webcam, so Live mode is unavailable for everyone.
+    const liveUnavailable = isMobileDevice || {{ app()->isProduction() ? 'true' : 'false' }};
+
     // Boot: resume polling when a session was just started
-    if (liveSessionActive) {
+    if (liveUnavailable) {
+        switchInputMode('upload');
+        document.getElementById('tabLiveBtn').style.display = 'none';
+    } else if (liveSessionActive) {
         startLivePolling();
     } else {
         pollLiveState();

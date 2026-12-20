@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @include('layouts.pwa-head')
     <title>@yield('title', 'AI Beauty')</title>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
@@ -18,7 +19,7 @@
         }
     </script>
 </head>
-<body class="min-h-full flex flex-col bg-[#FAF9F6] text-stone-800 font-sans">
+<body class="min-h-full flex flex-col bg-[#FAF9F6] text-stone-800 font-sans pb-16 md:pb-0">
     <div class="bg-gradient-to-r from-rose-900 via-rose-800 to-pink-900 text-rose-100 text-xs py-2 px-4 text-center font-medium">
         <span>✨ Discover Personalized AI Beauty Recommendations for Your Undertone & Concerns</span>
     </div>
@@ -44,6 +45,7 @@
             <span>&copy; {{ date('Y') }} AI Beauty Platform. Built with Laravel 13 & Tailwind CSS.</span>
         </div>
     </footer>
+    @include('layouts.pwa-footer')
 </body>
 </html>
 
