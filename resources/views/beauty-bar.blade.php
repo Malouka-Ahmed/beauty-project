@@ -62,7 +62,7 @@
                         </div>
                     @endif
 
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                         <div class="p-3 rounded-2xl bg-stone-50 border border-stone-100 text-center">
                             <span class="text-[10px] font-bold uppercase text-stone-400 block mb-1">Undertone</span>
                             <span class="text-base font-bold text-stone-900">{{ $analysis['undertone'] }}</span>
@@ -80,9 +80,15 @@
                             <div class="w-5 h-5 rounded-full border border-stone-300 my-0.5" style="background-color: {{ $analysis['hex_color'] }};"></div>
                             <span class="text-[10px] font-mono text-stone-600 uppercase">{{ $analysis['hex_color'] }}</span>
                         </div>
+                        @if(!empty($analysis['skin_type']))
+                            <div class="p-3 rounded-2xl bg-stone-50 border border-stone-100 text-center">
+                                <span class="text-[10px] font-bold uppercase text-stone-400 block mb-1">Skin Type</span>
+                                <span class="text-base font-bold text-stone-900">{{ $analysis['skin_type'] }}</span>
+                            </div>
+                        @endif
                     </div>
                 </div>
-
+                
                 @if(isset($matchedProducts) && $matchedProducts->isNotEmpty())
                     <div class="bg-white rounded-3xl border border-stone-200 p-6 sm:p-8 shadow-sm">
                         <div class="flex items-center justify-between mb-4">

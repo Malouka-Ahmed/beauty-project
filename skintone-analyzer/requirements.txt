@@ -1,0 +1,10 @@
+opencv-python>=4.8
+mediapipe
+numpy
+fastapi
+uvicorn
+neo4j
+# used by gen_barcodes.py to make test barcode images
+python-barcode[images]
+# accurate barcode reading, installs with plain pip, no brew/zbar needed
+zxing-cpp
