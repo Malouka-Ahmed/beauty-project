@@ -26,3 +26,8 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 public/uploads/analysis/ 
+venv*/
+.venv/
+env/
+__pycache__/
+skintone-analyzer/datasets/
