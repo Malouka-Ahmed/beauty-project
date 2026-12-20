@@ -6,6 +6,11 @@ import sys
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+import skin_analysis  # new Glowora skin analyzer (skin type, tone, undertone)
+
 MODEL_PATH = os.path.join(BASE_DIR, "face_landmarker.task")
 if not os.path.exists(MODEL_PATH):
     parent_path = os.path.join(os.path.dirname(BASE_DIR), "face_landmarker.task")
@@ -107,49 +112,27 @@ def analyze_image(image_path, output_image_path=None):
     else:
         face_shape = "Oval"
 
-    # Skin sampling
-    def sample_patch(landmark_idx, radius=12):
-        x, y = pt(landmark_idx)
-        x1, x2 = max(0, x - radius), min(width, x + radius)
-        y1, y2 = max(0, y - radius), min(height, y + radius)
-        patch = rgb_img[y1:y2, x1:x2]
-        return patch if patch.size > 0 else None
+    # ------------------------------------------------------------------
+    # Skin analysis: NEW Glowora analyzer (replaces the old RGB-average
+    # skin tone / undertone logic). Gives skin type, tone and undertone.
+    # ------------------------------------------------------------------
+    try:
+        profile = skin_analysis.analyze_profile(skin_analysis.shrink(img))
+    except ValueError as e:
+        # friendly messages such as "No face found" / "Lighting is too dark"
+        return {"success": False, "face_detected": True, "error": str(e)}
+    except Exception as e:
+        return {"success": False, "error": f"Skin analysis failed: {str(e)}"}
 
-    left_patch = sample_patch(50, radius=14)
-    right_patch = sample_patch(280, radius=14)
-    forehead_patch = sample_patch(10, radius=12)
+    skin_tone = profile["skin_tone"]                    # Fair / Light / Medium / Tan / Deep
+    undertone = profile["undertone"].capitalize()       # Warm / Cool / Neutral (matches products table)
+    skin_type = profile["skin_type"].capitalize()       # Oily / Dry / Combination / Normal
+    hex_color = profile["tone_hex"]
 
-    patches = [p for p in [left_patch, right_patch, forehead_patch] if p is not None]
-    if patches:
-        combined = np.concatenate([p.reshape(-1, 3) for p in patches], axis=0)
-        mean_r = float(np.mean(combined[:, 0]))
-        mean_g = float(np.mean(combined[:, 1]))
-        mean_b = float(np.mean(combined[:, 2]))
-    else:
-        mean_r, mean_g, mean_b = 210.0, 175.0, 150.0
-
+    mean_r = int(hex_color[1:3], 16)
+    mean_g = int(hex_color[3:5], 16)
+    mean_b = int(hex_color[5:7], 16)
     luminance = 0.299 * mean_r + 0.587 * mean_g + 0.114 * mean_b
-    if luminance >= 185:
-        skin_tone = "Fair"
-    elif luminance >= 155:
-        skin_tone = "Light"
-    elif luminance >= 125:
-        skin_tone = "Medium"
-    elif luminance >= 95:
-        skin_tone = "Tan"
-    else:
-        skin_tone = "Deep"
-
-    r_to_b = mean_r - mean_b
-    r_to_g = mean_r - mean_g
-    if r_to_b > 45 and r_to_g > 15:
-        undertone = "Warm"
-    elif r_to_b < 26 or (mean_b > 120 and (mean_r - mean_b) < 30):
-        undertone = "Cool"
-    else:
-        undertone = "Neutral"
-
-    hex_color = f"#{int(mean_r):02x}{int(mean_g):02x}{int(mean_b):02x}"
 
     annotated = img.copy()
     for i, lm in enumerate(landmarks):
@@ -170,7 +153,8 @@ def analyze_image(image_path, output_image_path=None):
         "face_shape": face_shape,
         "skin_tone": skin_tone,
         "undertone": undertone,
-        "rgb": [int(mean_r), int(mean_g), int(mean_b)],
+        "skin_type": skin_type,
+        "rgb": [mean_r, mean_g, mean_b],
         "hex_color": hex_color,
         "luminance": round(luminance, 1),
         "annotated_image": output_path

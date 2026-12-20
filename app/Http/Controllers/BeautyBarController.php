@@ -126,6 +126,7 @@ class BeautyBarController extends Controller
         // Match recommended products based on detected skin tone & undertone
         $undertone = $result['undertone'] ?? 'Neutral';
         $skinTone = $result['skin_tone'] ?? 'Medium';
+        $skinType = $result['skin_type'] ?? null;
 
         $matchedProducts = Product::where(function ($q) use ($undertone) {
                 $q->where('undertone', $undertone)->orWhere('undertone', 'All');
@@ -139,6 +140,7 @@ class BeautyBarController extends Controller
         $analysisData = [
             'skin_tone' => $skinTone,
             'undertone' => $undertone,
+            'skin_type' => $skinType,
             'face_shape' => $result['face_shape'] ?? 'Oval',
             'landmarks_count' => $result['landmarks_count'] ?? 468,
             'hex_color' => $result['hex_color'] ?? '#E6BAA0',
@@ -149,10 +151,11 @@ class BeautyBarController extends Controller
         ];
 
         // Update user's beauty profile if authenticated
-        if (auth()->check() && auth()->user()->beautyProfile) {
-            auth()->user()->beautyProfile->update([
+        if (auth()->check()) {
+            auth()->user()->beautyProfile()->updateOrCreate([], [
                 'undertone' => $undertone,
                 'skin_tone' => $skinTone,
+                'skin_type' => $skinType,
             ]);
         }
 
