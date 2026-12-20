@@ -1,0 +1,22 @@
+# Render Blueprint: one-click deploy of AI Beauty from a GitHub repo
+services:
+  - type: web
+    name: ai-beauty
+    runtime: docker
+    plan: free
+    healthCheckPath: /up
+    envVars:
+      - key: APP_NAME
+        value: AI Beauty
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: APP_URL
+        sync: false          # you type your https://....onrender.com address here after the first deploy

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ArTryOnController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BeautyBarController;
 use App\Http\Controllers\ProductController;
@@ -55,6 +56,10 @@ Route::post('/beauty-bar/tryon/start',   [BeautyBarController::class, 'startTryO
 Route::get('/beauty-bar/tryon/status',   [BeautyBarController::class, 'tryOnStatus'])->name('beauty-bar.tryon.status');
 Route::post('/beauty-bar/tryon/command', [BeautyBarController::class, 'tryOnCommand'])->name('beauty-bar.tryon.command');
 Route::post('/beauty-bar/tryon/stop',    [BeautyBarController::class, 'stopTryOn'])->name('beauty-bar.tryon.stop');
+
+// AR Try-On (live lipstick try-on + 3D lipstick in AR)
+Route::get('/ar-tryon', [ArTryOnController::class, 'index'])->name('ar.tryon');
+Route::get('/ar/lipstick.glb', [ArTryOnController::class, 'model'])->name('ar.model');
 
 // Authentication (Guest Only)
 Route::middleware('guest')->group(function () {

@@ -16,6 +16,7 @@
             <a href="{{ route('products.index', ['category' => 'Foundation']) }}" class="hover:text-rose-600 transition">Complexion</a>
             <a href="{{ route('products.index', ['category' => 'Serum']) }}" class="hover:text-rose-600 transition">Skincare</a>
             <a href="{{ route('beauty-bar') }}" class="hover:text-rose-600 transition {{ request()->routeIs('beauty-bar') ? 'text-rose-600 font-semibold' : '' }}">AI Beauty Bar</a>
+            <a href="{{ route('ar.tryon') }}" class="hover:text-rose-600 transition {{ request()->routeIs('ar.*') ? 'text-rose-600 font-semibold' : '' }}">AR Try-On</a>
             @auth
                 <a href="{{ route('profile') }}" class="hover:text-rose-600 transition {{ request()->routeIs('profile') ? 'text-rose-600 font-semibold' : '' }}">Beauty Profile</a>
                 <a href="{{ route('wishlist.index') }}" class="hover:text-rose-600 transition {{ request()->routeIs('wishlist.*') ? 'text-rose-600 font-semibold' : '' }}">Wishlist</a>
